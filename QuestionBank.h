@@ -31,6 +31,7 @@ public:
 
     void add(std::shared_ptr<Question> q); // 加题（依赖：基类指针参数）
     void addRandom();                      // 随机生成一道题加进题库
+    void addWrongFrom(const QuestionBank& src); // 把 src 里没全对的题复制成空白题加进来
     int  num() const;                      // 题目数量
 
     std::string owner() const;

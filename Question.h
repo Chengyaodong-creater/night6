@@ -43,6 +43,12 @@ public:
     int  points() const { return (m_aok ? 1 : 0) + (m_pok ? 1 : 0); }
     int  seconds() const { return m_sec; }
 
+    // 复制一道"同类型、同尺寸、答案清空"的新题（重做错题用，不会改到原题）
+    std::shared_ptr<Question> fresh() const
+    {
+        return create(m_type, m_a, m_b, m_c);
+    }
+
     // 输出
     void show() const;        // 题目：图形、已知条件、公式提示
     void showAnswer() const;  // 答案：正确答案、你的答案、判定

@@ -23,6 +23,17 @@ void QuestionBank::addRandom()
     add(Question::random());
 }
 
+// 重做错题：把 src（一条历史记录）里没全对的题，各复制一道"空白题"加进本场。
+// 用 fresh() 复制，所以重做时不会改掉历史记录里"你当时的答案"。
+void QuestionBank::addWrongFrom(const QuestionBank& src)
+{
+    const vector<shared_ptr<Question>>& qs = src.all();
+    for (size_t i = 0; i < qs.size(); ++i)
+    {
+        if (!qs[i]->right()) add(qs[i]->fresh());
+    }
+}
+
 int QuestionBank::num() const
 {
     return (int)m_qs.size();

@@ -1,0 +1,36 @@
+# ---- 编译产物 ----
+build/
+bin/
+obj/
+*.exe
+*.obj
+*.pdb
+*.ilk
+*.idb
+*.exp
+*.lib
+*.tlog
+*.iobj
+*.ipdb
+*.recipe
+*.lastbuildstate
+*.log
+
+# ---- Visual Studio ----
+.vs/
+*.user
+*.suo
+*.ncb
+*.sdf
+*.opensdf
+*.VC.db
+*.VC.opendb
+.vs_备份_*
+
+# ---- 程序运行时生成的数据（每个人自己的做题记录）----
+data/
+
+# ---- 系统文件 ----
+Thumbs.db
+.DS_Store
+desktop.ini

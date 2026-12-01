@@ -58,7 +58,29 @@ void showHistory(UserManager& manager, const string& user)
     printLine();
 
     int pick = inputNumber("选择要回看的记录（0 返回）：", 0, (int)list.size());
-    if (pick > 0) list[pick - 1]->review();
+    if (pick == 0) return;
+    list[pick - 1]->review(); // 先回看这一场
+
+    // 回看完，可以只重做这一场里做错的题（尺寸和当时一样，答案清空）
+    QuestionBank redo(user, today());
+    redo.addWrongFrom(*list[pick - 1]);
+    if (redo.num() == 0)
+    {
+        cout << "\n这次练习全部答对，没有需要重做的题。\n";
+        pause();
+        return;
+    }
+
+    string answer = inputLine("这次有 " + to_string(redo.num()) +
+                              " 道题没全对，要重做一遍吗？(y/n)：");
+    if (answer != "y" && answer != "Y") return;
+
+    redo.practice();          // 只出错的题
+    clearScreen();
+    redo.showScore();         // 重做后的成绩
+    manager.addRecord(redo);  // 重做也是一次练习，存进历史、更新统计
+    cout << "记录已保存到 " << HISTORY_FILE << "\n";
+    pause();
 }
 
 // 排行榜：正确率榜 / 速度榜
