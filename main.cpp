@@ -1,130 +1,200 @@
-﻿#include <iostream>
-#include <iomanip> 
+#include <iostream>
+
 #ifdef _WIN32
 #include <windows.h> // SetConsoleOutputCP / SetConsoleCP，解决控制台中文乱码
 #endif
-#include "QuestionBank.h"
+
+#include "UserManager.h"
 
 using namespace std;
 
-// 主菜单
-void showMenu()
+// 一次完整的练习：输入题目数 -> 随机出题 -> 作答判分 -> 存文件 -> 回看
+void practiceOnce(UserManager& manager, const string& user)
 {
-    cout << "\n========= 简单几何图形题库系统（三角形） =========" << endl;
-    cout << "  1. 查看题库全部题目" << endl;
-    cout << "  2. 向题库增加题目" << endl;
-    cout << "  3. 删除题库中的题目" << endl;
-    cout << "  4. 查询指定题目" << endl;
-    cout << "  5. 判断三角形类型（输入三边，输出周长、面积、类型）" << endl;
-    cout << "  6. 开始练习（逐题作答并判分）" << endl;
-    cout << "  7. 查看成绩与平均分" << endl;
-    cout << "  0. 退出系统" << endl;
-    cout << "===============================================" << endl;
-    cout << "请选择菜单项：";
+    clearScreen();
+    printTitle("开始练习");
+    int count = inputNumber("本次练习几道题（1~20）：", 1, 20);
+
+    QuestionBank bank(user, today()); // 一场练习 = 一个题库对象
+    for (int i = 0; i < count; ++i)
+    {
+        bank.addRandom(); // 随机生成题目，以基类指针存进 vector
+    }
+
+    bank.practice(); // 逐题作答并判分
+
+    clearScreen();
+    bank.showScore();              // 汇总成绩
+    manager.addRecord(bank);       // 写 history.txt，并更新 users.txt
+    cout << "记录已保存到 " << HISTORY_FILE << "\n";
+    pause();
+
+    bank.review(); // 最后可以按 p/n 回看本次题目
+}
+
+// 历史记录：列出每次练习，选一个回看（关闭程序再登录也能看）
+void showHistory(UserManager& manager, const string& user)
+{
+    vector<const QuestionBank*> list = manager.historyOf(user);
+
+    clearScreen();
+    printTitle("历史记录 — " + user);
+    if (list.empty())
+    {
+        cout << "还没有练习记录。\n";
+        pause();
+        return;
+    }
+
+    cout << "序号  日期        题数  全对  正确率  用时\n";
+    printLine();
+    for (size_t i = 0; i < list.size(); ++i)
+    {
+        cout << i + 1 << "     " << list[i]->date() << "   "
+             << list[i]->num() << "     " << list[i]->rightCount() << "     "
+             << formatNumber(list[i]->accuracy()) << "%    "
+             << list[i]->seconds() << "秒\n";
+    }
+    printLine();
+
+    int pick = inputNumber("选择要回看的记录（0 返回）：", 0, (int)list.size());
+    if (pick > 0) list[pick - 1]->review();
+}
+
+// 排行榜：正确率榜 / 速度榜
+void showRank(UserManager& manager, const string& user)
+{
+    clearScreen();
+    printTitle("排行榜");
+    cout << "  1. 正确率榜\n"
+         << "  2. 速度榜（平均每题用时）\n"
+         << "  0. 返回\n";
+    printLine();
+
+    int choice = inputNumber("请选择：", 0, 2);
+    if (choice == 0) return;
+
+    bool byAccuracy = (choice == 1);
+    vector<const User*> rows = manager.rank(byAccuracy);
+
+    clearScreen();
+    printTitle(byAccuracy ? "正确率排行榜" : "速度排行榜");
+    if (rows.empty())
+    {
+        cout << "还没有人做过题，先练习一次吧。\n";
+        pause();
+        return;
+    }
+
+    cout << "名次  用户              题数  正确率  平均每题\n";
+    printLine();
+    for (size_t i = 0; i < rows.size(); ++i)
+    {
+        cout << i + 1 << "     " << rows[i]->name << "  "
+             << rows[i]->totalQ << "     "
+             << formatNumber(rows[i]->accuracy()) << "%    "
+             << formatNumber(rows[i]->avgSeconds()) << "秒";
+        if (rows[i]->name == user) cout << "  ← 我";
+        cout << "\n";
+    }
+    printLine();
+    pause();
 }
 
 int main()
 {
 #ifdef _WIN32
-    // 将控制台代码页切换为 UTF-8，确保程序输出的中文正常显示（修复乱码）
+    // 控制台改成 UTF-8，中文才不会乱码
     SetConsoleOutputCP(CP_UTF8);
     SetConsoleCP(CP_UTF8);
 #endif
 
-    // 生成题库对象
-    QuestionBank bank("三角形几何题库");
+    srand(static_cast<unsigned>(time(0))); // 随机数种子（每次运行题目都不同）
+    ensureDataDir();                       // 创建 data 文件夹
 
-    // 预置示例题目（题目对象存入题库对象数组 —— 组合关系）
-    bank.add(3, 4, 5);    // 直角三角形
-    bank.add(5, 5, 5);    // 等边三角形
-    bank.add(6, 8, 10);   // 直角三角形
-    bank.add(3, 3, 4);    // 等腰三角形
-    bank.add(2, 2, 3);    // 等腰三角形
+    UserManager manager;
+    manager.load(); // 读 users.txt、history.txt
 
-    // 依赖关系演示：单独构造题目对象，以对象引用传入 add()
-    TriangleQuestion t(100, 7, 24, 25); // 直角三角形
-    bank.add(t);
-
-    // 不能构成三角形的三边会被拒绝
-    cout << "\n[演示] 尝试添加不能构成三角形的边长 1、2、3：" << endl;
-    bank.add(1, 2, 3);
-
-    int choice = -1;
+    string user; // 当前登录用户，空字符串表示未登录
     while (true)
     {
-        showMenu();
-        cin >> choice;
-        switch (choice)
+        if (user.empty())
         {
-        case 1:
-            bank.showAll(); // 输出全部题目
-            break;
-        case 2:
-        {
-            double a, b, c;
-            cout << "请输入三条边长 a b c（空格分隔）：";
-            cin >> a >> b >> c;
-            bank.add(a, b, c); // 加题（自动编号）
-            break;
-        }
-        case 3:
-        {
-            int id;
-            cout << "请输入要删除的题目编号：";
-            cin >> id;
-            bank.del(id); // 删题
-            break;
-        }
-        case 4:
-        {
-            // 依赖关系演示：查询返回对象指针，通过指针访问对象成员
-            int id;
-            cout << "请输入要查询的题目编号：";
-            cin >> id;
-            TriangleQuestion* p = bank.find(id);
-            if (p != nullptr)
+            // ---------- 主菜单（未登录） ----------
+            clearScreen();
+            printTitle("几何图形题库系统（未登录）");
+            cout << "  1. 登录\n"
+                 << "  2. 注册\n"
+                 << "  0. 退出\n";
+            printLine();
+
+            int choice = inputNumber("请选择：", 0, 2);
+            if (choice == 0) break;
+
+            if (choice == 1)
             {
-                p->show();
-                p->showAns();
+                string name = inputLine("用户名：");
+                string pwd = inputLine("密码：");
+                if (manager.login(name, pwd) != nullptr)
+                {
+                    user = name;
+                    cout << "登录成功，欢迎 " << name << "！\n";
+                }
+                else
+                {
+                    cout << "用户名或密码错误。\n";
+                }
+                pause();
             }
             else
             {
-                cout << "未找到：没有编号为 " << id << " 的题目。" << endl;
+                string name = inputLine("用户名（3~20 个字符）：");
+                string pwd = inputLine("密码（至少 6 位）：");
+                string pwd2 = inputLine("再输一次密码：");
+                if (pwd != pwd2)
+                {
+                    cout << "两次密码不一致。\n";
+                    pause();
+                    continue;
+                }
+
+                string err;
+                if (manager.reg(name, pwd, err))
+                {
+                    user = name;
+                    cout << "注册成功，已自动登录。\n";
+                }
+                else
+                {
+                    cout << err << "\n";
+                }
+                pause();
             }
-            break;
         }
-        case 5:
+        else
         {
-            // 实验一要求：判断三角形类型（同时输出周长、面积）
-            double a, b, c;
-            cout << "请输入三条边长 a b c（空格分隔）：";
-            cin >> a >> b >> c;
-            if (TriangleQuestion::isTri(a, b, c))
-            {
-                TriangleQuestion q(0, a, b, c); // 构造临时题目对象进行判断
-                cout << fixed << setprecision(2);
-                cout << "这三条边能构成" << q.type() << endl;
-                cout << "周长 = " << q.perimeter() << "，面积 = " << q.area() << endl;
-            }
+            // ---------- 用户菜单 ----------
+            clearScreen();
+            printTitle("用户菜单 — " + user);
+            cout << "  1. 开始练习\n"
+                 << "  2. 查看历史记录\n"
+                 << "  3. 查看排行榜\n"
+                 << "  4. 注销\n";
+            printLine();
+
+            int choice = inputNumber("请选择：", 1, 4);
+            if (choice == 1) practiceOnce(manager, user);
+            else if (choice == 2) showHistory(manager, user);
+            else if (choice == 3) showRank(manager, user);
             else
             {
-                cout << "这三条边不能构成三角形。" << endl;
+                user.clear();
+                cout << "已注销，返回主菜单。\n";
+                pause();
             }
-            break;
-        }
-        case 6:
-            bank.practice(); // 练习：录入答案、判分
-            break;
-        case 7:
-            bank.showScore(); // 查看成绩与平均分
-            break;
-        case 0:
-            cout << "感谢使用，再见！" << endl;
-            return 0;
-        default:
-            cout << "输入无效，请重新选择（0-7）。" << endl;
-            break;
         }
     }
+
+    cout << "谢谢使用，再见！\n";
     return 0;
 }

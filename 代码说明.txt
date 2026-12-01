@@ -1,0 +1,133 @@
+代码说明（在实验一、实验二基础上完成的项目）
+==============================================
+
+打开：GeometryBank.sln   选择 x64 + Debug   按 F5
+
+一、和实验一、实验二的关系（答辩先讲这个）
+------------------------------------------
+实验一：TriangleQuestion —— 一个"三角形题目"类（类与对象）。
+实验二：QuestionBank    —— 题库类，vector 组合 + add()/find() 依赖（组合与依赖）。
+项目　：在两者基础上完成"设计报告 2"：
+
+  * TriangleQuestion 从"单独一个类"变成 Question 基类的一个派生类，
+    它的合法性验证 isTri() 和类型判断 type() 全部保留；
+  * 新增另外五种图形的派生类：正方形、长方形、圆、等腰梯形、椭圆；
+  * 题库 QuestionBank 里的 vector<TriangleQuestion> 改成
+    vector<shared_ptr<Question>>（基类指针容器，多态）；
+  * 新增 User + UserManager：注册、登录、注销、文件读写、历史记录、两个排行榜；
+  * 主程序变成完整的小应用：主菜单 / 用户菜单 / 练习 / 回看 / 历史 / 排行。
+
+二、5 个类（4 个 .h + 4 个 .cpp，约 700 行）
+--------------------------------------------
+1. Question（题目基类，抽象类）
+   - 5 个纯虚函数：name()/known()/formula()/area()/perimeter()；
+   - 数据放在基类：类型编号 1~6、三个尺寸 a/b/c、用户答案、用时、判分结果；
+   - 其他操作：setAnswer() 判分、show() 出题、showAnswer() 显示答案、
+     save()/load() 一行文本存读；
+   - 两个静态工厂：create() 按编号造图形，random() 随机出一道题。
+
+2. 六个派生类（全部继承 Question，只写自己的公式）
+   - SquareQuestion     正方形：面积 a²，周长 4a
+   - RectangleQuestion  长方形：面积 ab，周长 2(a+b)
+   - CircleQuestion     圆：面积 πr²，周长 2πr
+   - TriangleQuestion   三角形：海伦公式；保留 isTri() 和 type()（等边/等腰/等腰直角/直角/一般）
+   - TrapezoidQuestion  等腰梯形：面积 (a+b)h/2，周长 上下底 + 2×腰
+   - EllipseQuestion    椭圆：面积 πab，周长用 Ramanujan 近似（提示里给了公式）
+
+3. QuestionBank（整体类，实验二的升级版）
+   - 组合：vector<shared_ptr<Question>> m_qs —— 基类指针容器；
+   - 依赖：add(基类指针) 参数、练习时通过基类指针调虚函数；
+   - 一个题库对象代表"某用户某天做的一次练习"：用户名 + 日期 + 若干题；
+   - 功能：addRandom() 随机加题、practice() 逐题作答判分、
+     review() 回看（p 上一题 / n 下一题 / q 返回）、showScore() 汇总成绩；
+   - 统计都现算：rightCount()、points()、maxPoints()、seconds()、accuracy()。
+
+4. User（结构体）+ UserManager（用户管理类）
+   - User：用户名、密码哈希、累计题数/正确题数/总用时、正确率、平均每题用时；
+   - UserManager：load() 启动读文件；reg() 注册；login() 登录；
+     addRecord() 存记录并更新统计；historyOf() 取历史；rank() 两个排行榜；
+   - users.txt  ：用户名 密码哈希 总题数 正确题数 总用时
+   - history.txt：一次练习一个 SESSION 块，块内一行一道题（Q 开头）。
+
+5. main.cpp：菜单 + 流程
+   - practiceOnce()：输入题目数 → 随机出题 → 作答判分 → 汇总 → 存文件 → 回看；
+   - showHistory()：列出历史练习（日期/题数/全对/正确率/用时），选一条回看；
+   - showRank()：正确率榜 / 速度榜，自己那行标"← 我"。
+
+三、文件
+--------
+Common.h          工具函数：清屏、标题、输入（含函数模板）、格式化、日期、密码哈希、data 目录
+Question.h        Question 基类 + 六个派生类
+Question.cpp      基类实现（判分/显示/存读/工厂/随机）+ 圆、三角形、梯形的公式
+QuestionBank.h    QuestionBank 类声明
+QuestionBank.cpp  加题、练习、回看、成绩统计
+UserManager.h     User + UserManager
+UserManager.cpp   users.txt / history.txt 读写、注册登录、历史、排行榜
+main.cpp          菜单与流程
+
+四、图片 8 条基本需求对照
+-------------------------
+1) 出"算面积、周长"的题
+     -> QuestionBank::addRandom() 调用 Question::random() 随机造题
+2) 键盘输入每次练习的题目数
+     -> practiceOnce()：inputNumber("本次练习几道题（1~20）：", 1, 20)
+3) 随机生成图形类型（正方形/长方形/圆/三角形/梯形/椭圆）
+     -> Question::random() 里 rand() % 6 + 1 得到 1~6，创建对应派生类
+4) 随机生成图形基本信息（长、宽、高、半径等）
+     -> random() 里每种图形都随机尺寸；create() 负责合法性检查
+        （三角形要满足两边之和大于第三边，椭圆长短轴不能相等…）
+5) 键盘输入面积值、周长值
+     -> practice() 里两次 inputNumber("请输入面积：")、("请输入周长：")
+6) 程序判断回答是否正确
+     -> Question::setAnswer() 判分：面积、周长各 1 分，1% 误差内算对
+7) 汇总成绩并输出
+     -> QuestionBank::showScore()：总题数、全对题数、得分、正确率、总用时
+8) 可检查、回看所做题目（上一题、下一题）
+     -> QuestionBank::review()：p 上一题、n 下一题、q 返回；
+        练习结束后自动进入，也能从历史记录里进
+
+五、图片 4 条扩展需求对照
+-------------------------
+1) 用户管理：注册、登录、注销
+     -> UserManager::reg()、login()，主菜单 1/2、用户菜单 4
+2) 把做过的题目信息保存到外部文件
+     -> data/history.txt（每场练习 SESSION…END，一行一道题，含答案和对错）
+        data/users.txt（用户、密码哈希、累计统计）
+3) 关闭系统后重新登录，能看做过题目和正确率
+     -> 启动时 UserManager::load() 读回两个文件；
+        历史记录里显示每次的正确率，选一条就能逐题回看
+4) 按正确率和做题用时维护两个排名，能看到自己的名次
+     -> UserManager::rank(true) 正确率榜、rank(false) 速度榜；
+        自己那一行后面显示"← 我"
+
+六、为什么说已经最简（答辩可以照着说）
+--------------------------------------
+1) 六种图形只写公式，尺寸和答案放基类
+   每个派生类只有 5 个短函数（名字/已知/提示/面积/周长），
+   构造、判分、显示、存读都不用重写。
+2) 用 shared_ptr 管理题目对象
+   题库 vector 拷贝、练习记录复制都不会重复 delete，
+   所以不写 clone()、不写深拷贝构造/赋值/析构。
+3) 判分结果不存盘
+   只存"类型 + 尺寸 + 用户答案 + 用时"，读回来后 setAnswer() 重算一次，
+   结果必然一致，文件格式少 2 个数。
+4) 题库统计现算，不设成员变量
+   实验二的 m_ans/m_ok/m_avg 三个成员全部删掉，用 rightCount()/accuracy() 现算，
+   不会出现"统计和数据不一致"的 bug。
+5) 界面只留必要分支
+   主菜单 3 项、用户菜单 4 项；回看只 p/n/q；练习完自动进回看。
+6) 只保留实验一、实验二里真正有用的东西
+   保留：isTri() 合法性验证、type() 类型判断（显示在图形名字里）、
+         vector 组合、add() 依赖、构造函数重载、静态成员函数；
+   去掉：m_ok/m_p 等重复字段、setSide()/setId() 等改题接口、
+         del()/find()/showAll() 等题库增删查、clearScore()。
+   理由：项目是"系统随机出题 + 用户作答"，题目不再手工增删，
+         回看用序号定位即可（review 的下标），所以这些接口失去用途。
+
+七、数据文件
+------------
+程序在当前目录的 data 文件夹：
+  data\users.txt     用户名 密码哈希 总题数 正确题数 总用时
+  data\history.txt   SESSION 用户 日期 / Q 类型 a b c 用户面积 用户周长 是否作答 用时 / END
+第一次运行如果 users.txt 不存在，会自动建演示账号 xiaoming / 123456。
+删掉 data 文件夹就彻底重来。

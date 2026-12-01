@@ -1,52 +1,51 @@
-﻿#ifndef QUESTION_BANK_H
+#ifndef QUESTION_BANK_H
 #define QUESTION_BANK_H
 
-#include <string>
+#include "Question.h"
+
 #include <vector>
-#include "TriangleQuestion.h"
 
 /*
- * 题库类（整体类）—— 实验二：组合关系、依赖关系
- * 组合关系：把三角形题目对象容器 std::vector 作为成员（has-a / contains-a）
- * 依赖关系：add(const TriangleQuestion&) 以对象引用为参数、
- *           find() 返回对象指针（use-a）
- * 基本操作：初始化（默认/重载构造）、修改、获取、输出；
- * 其他操作：加题、删题、查题、练习判分、成绩与平均分统计
+ * 题库类（整体类）—— 实验二的 QuestionBank 升级版
  *
- * 命名说明：m_name=题库名称；m_qs=题目容器（STL vector，组合成员）；
- *          m_ans=已做题目数；m_ok=答对题目数；m_avg=平均分
+ * 实验二：vector<TriangleQuestion>，只能装三角形题；
+ * 项目　：改成 vector<shared_ptr<Question>>，装的是"基类指针"，
+ *         里面可以是正方形、长方形、圆、三角形、等腰梯形、椭圆任意一种 ——
+ *         vector + 基类指针 + 虚函数 = 多态容器。
+ *
+ * 组合关系：题库拥有题目容器 m_qs（has-a）
+ * 依赖关系：add() 以基类指针为参数，练习时通过基类指针调用虚函数（use-a）
+ *
+ * 一个题库对象现在代表"某个用户某一天做的一次练习"：
+ * 用户名 + 日期 + 若干道题。
  */
 class QuestionBank
 {
 private:
-    std::string m_name;                          // 题库名称
-    std::vector<TriangleQuestion> m_qs;          // 所有题目（组合：STL vector 对象容器）
-    int         m_ans;                           // 已做题目数
-    int         m_ok;                            // 答对题目数（成绩）
-    double      m_avg;                           // 平均分（正确率，百分制）
-
-    int nextId() const;          // 生成不重复题号
+    std::string m_owner;                          // 用户名
+    std::string m_date;                           // 练习日期
+    std::vector<std::shared_ptr<Question>> m_qs;  // 题目容器（基类指针 vector）
 
 public:
-    QuestionBank();                              // 默认构造
-    QuestionBank(const std::string& name);       // 重载构造：指定题库名称
+    QuestionBank(const std::string& owner = "", const std::string& date = "");
 
-    void   setName(const std::string& name);     // 修改题库名称
-    std::string getName() const;                 // 获取题库名称
-    int    getNum() const;                       // 获取题目数量
-    int    getAns() const;                       // 获取已做题目数
-    int    getOk() const;                        // 获取答对题目数
-    double getAvg() const;                       // 获取平均分
-    void   showAll() const;                      // 输出全部题目
+    void add(std::shared_ptr<Question> q); // 加题（依赖：基类指针参数）
+    void addRandom();                      // 随机生成一道题加进题库
+    int  num() const;                      // 题目数量
 
-    bool add(const TriangleQuestion& q);         // 加题（依赖：对象引用参数）
-    bool add(double a, double b, double c);      // 按三边加题（自动编号）
-    bool del(int id);                            // 删题
-    TriangleQuestion* find(int id);              // 查题（返回对象指针）
-    void showOne(int id) const;                  // 输出指定题
-    void practice();                             // 练习：逐题作答、判分
-    void showScore() const;                      // 输出成绩与平均分
-    void clearScore();                           // 清空成绩
+    std::string owner() const;
+    std::string date() const;
+    const std::vector<std::shared_ptr<Question>>& all() const;
+
+    int    rightCount() const; // 全对题数
+    int    points() const;     // 得分（面积、周长各 1 分）
+    int    maxPoints() const;  // 满分
+    int    seconds() const;    // 总用时
+    double accuracy() const;   // 正确率（百分制）
+
+    void practice();      // 练习：逐题显示、录入答案、判分
+    void review() const;  // 回看：p 上一题、n 下一题、q 返回
+    void showScore() const; // 输出成绩
 };
 
 #endif
